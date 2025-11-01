@@ -123,6 +123,91 @@ export const VehicleRegDeniedModel = sequelize.define(
   }
 );
 
+// Event: RoleRequested
+export const RoleRequestedModel = sequelize.define("RoleRequested", {
+  requestId: {
+    type: DataTypes.STRING,
+    primaryKey: true,
+  },
+  requester: {
+    type: DataTypes.STRING,
+    allowNull: false,
+  },
+  role: {
+    type: DataTypes.STRING, // store bytes32 as string (e.g. 0x...)
+    allowNull: false,
+  },
+  blockNumber: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+  },
+  txHash: {
+    type: DataTypes.STRING,
+    allowNull: false,
+  },
+  timestamp: {
+    type: DataTypes.DATE,
+    allowNull: true,
+  },
+});
+
+// Event: RoleApproved
+export const RoleApprovedModel = sequelize.define("RoleApproved", {
+  requestId: {
+    type: DataTypes.STRING,
+    primaryKey: true,
+  },
+  requester: {
+    type: DataTypes.STRING,
+    allowNull: false,
+  },
+  role: {
+    type: DataTypes.STRING,
+    allowNull: false,
+  },
+  blockNumber: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+  },
+  txHash: {
+    type: DataTypes.STRING,
+    allowNull: false,
+  },
+  timestamp: {
+    type: DataTypes.DATE,
+    allowNull: true,
+  },
+});
+
+// Event: RoleDenied
+export const RoleDeniedModel = sequelize.define("RoleDenied", {
+  requestId: {
+    type: DataTypes.STRING,
+    primaryKey: true,
+  },
+  requester: {
+    type: DataTypes.STRING,
+    allowNull: false,
+  },
+  role: {
+    type: DataTypes.STRING,
+    allowNull: false,
+  },
+  blockNumber: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+  },
+  txHash: {
+    type: DataTypes.STRING,
+    allowNull: false,
+  },
+  timestamp: {
+    type: DataTypes.DATE,
+    allowNull: true,
+  },
+});
+
+
 // Helper functions for tracking last block
 const getDeploymentBlock = async () => {
   const deploymentTxHash =

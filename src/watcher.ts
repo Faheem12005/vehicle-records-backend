@@ -2,13 +2,16 @@ import {
   VehicleRegReqedModel,
   VehicleRegApprovedModel,
   VehicleRegDeniedModel,
+  RoleRequestedModel,
+  RoleApprovedModel,
+  RoleDeniedModel,
   getLastBlock,
   setLastBlock,
 } from "./db.js";
 import { publicClient } from "./client.js";
 import VehicleRegistryJson from "../abi/VehicleRegistry.json";
+import RoleRequestManagerJson from "../abi/RoleRequestManager.json";
 
-// Generic log processor per event
 const processLogs = async (eventName, logs) => {
   console.log(`Received ${logs.length} new logs for ${eventName}`);
 
@@ -16,9 +19,10 @@ const processLogs = async (eventName, logs) => {
     const blockNo = log.blockNumber;
     const txHash = log.transactionHash;
 
-    console.log(`Processing ${eventName} event in block ${blockNo}, tx ${txHash}`);
+    console.log(`Processing ${eventName} in block ${blockNo}, tx ${txHash}`);
 
     switch (eventName) {
+      // ---- Vehicle Registry Events ----
       case "VehicleRegistrationRequested": {
         const { requestId, requester, owner, regIpfsHash } = log.args;
         await VehicleRegReqedModel.create({
@@ -32,6 +36,7 @@ const processLogs = async (eventName, logs) => {
         });
         break;
       }
+
       case "VehicleRegistrationApproved": {
         const { requestId, tokenId, owner, certIpfsHash } = log.args;
         await VehicleRegApprovedModel.create({
@@ -45,6 +50,7 @@ const processLogs = async (eventName, logs) => {
         });
         break;
       }
+
       case "VehicleRegistrationDenied": {
         const { requestId, auditor, owner, reason } = log.args;
         await VehicleRegDeniedModel.create({
@@ -58,8 +64,49 @@ const processLogs = async (eventName, logs) => {
         });
         break;
       }
+
+      // ---- Role Request Manager Events ----
+      case "RoleRequested": {
+        const { requestId, requester, role } = log.args;
+        await RoleRequestedModel.create({
+          requestId: requestId.toString(),
+          requester,
+          role,
+          blockNumber: Number(blockNo),
+          txHash,
+          timestamp: new Date(),
+        });
+        break;
+      }
+
+      case "RoleApproved": {
+        const { requestId, requester, role } = log.args;
+        await RoleApprovedModel.create({
+          requestId: requestId.toString(),
+          requester,
+          role,
+          blockNumber: Number(blockNo),
+          txHash,
+          timestamp: new Date(),
+        });
+        break;
+      }
+
+      case "RoleDenied": {
+        const { requestId, requester, role } = log.args;
+        await RoleDeniedModel.create({
+          requestId: requestId.toString(),
+          requester,
+          role,
+          blockNumber: Number(blockNo),
+          txHash,
+          timestamp: new Date(),
+        });
+        break;
+      }
+
       default:
-        console.warn("Unknown event type:", eventName);
+        console.warn("⚠️ Unknown event type:", eventName);
     }
 
     // Update last processed block
@@ -72,31 +119,49 @@ export const startWatcher = async () => {
   const fromBlock = await getLastBlock();
   console.log(fromBlock ? `Starting from block ${fromBlock}` : "Starting from latest block");
 
-  const eventNames = [
-    "VehicleRegistrationRequested",
-    "VehicleRegistrationApproved",
-    "VehicleRegistrationDenied",
-  ];
+  // Vehicle Registry contract events
+  const vehicleContract = {
+    address: "0xc766710e32112df1Eb266C90F5D8aEd2e58784ea", // VehicleRegistry contract
+    abi: VehicleRegistryJson.abi,
+    events: [
+      "VehicleRegistrationRequested",
+      "VehicleRegistrationApproved",
+      "VehicleRegistrationDenied",
+    ],
+  };
 
-  // Watch all events
-  const unwatchers = eventNames.map((eventName) =>
-    publicClient.watchContractEvent({
-      address: "0xc766710e32112df1Eb266C90F5D8aEd2e58784ea",
-      abi: VehicleRegistryJson.abi,
-      eventName,
-      fromBlock,
-      pollingInterval: 10_000,
-      onLogs: async (logs) => {
-        if (!logs.length) return;
-        try {
-          await processLogs(eventName, logs);
-        } catch (err) {
-          console.error(`Error processing ${eventName} logs:`, err);
-        }
-      },
-    })
-  );
+  // Role Request Manager contract events
+  const roleContract = {
+    address: "0xc5F4DE9938a519489e51D1d2a9B64610244901a3", // 👈 replace with your actual deployed address
+    abi: RoleRequestManagerJson.abi,
+    events: ["RoleRequested", "RoleApproved", "RoleDenied"],
+  };
 
-  // Return a function to unwatch all events
+  // Watch all events across both contracts
+  const watchContracts = [vehicleContract, roleContract];
+  const unwatchers = [];
+
+  for (const { address, abi, events } of watchContracts) {
+    for (const eventName of events) {
+      const unwatch = publicClient.watchContractEvent({
+        address,
+        abi,
+        eventName,
+        fromBlock,
+        pollingInterval: 10_000,
+        onLogs: async (logs) => {
+          if (!logs.length) return;
+          try {
+            await processLogs(eventName, logs);
+          } catch (err) {
+            console.error(`❌ Error processing ${eventName} logs:`, err);
+          }
+        },
+      });
+      unwatchers.push(unwatch);
+    }
+  }
+
+  // Return cleanup function
   return () => unwatchers.forEach((unwatch) => unwatch());
 };

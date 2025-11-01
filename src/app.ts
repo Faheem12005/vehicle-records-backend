@@ -4,6 +4,9 @@ import {
   VehicleRegReqedModel,
   VehicleRegApprovedModel,
   VehicleRegDeniedModel,
+  RoleRequestedModel,
+  RoleApprovedModel,
+  RoleDeniedModel,
 } from "./db.js";
 
 const app = express();
@@ -53,6 +56,39 @@ app.get("/api/vehicle-events/denied", async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to fetch denied events" });
+  }
+});
+
+
+app.get("/api/role-events/requested", async (req, res) => {
+  try {
+    const records = await RoleRequestedModel.findAll({ order: [["blockNumber", "ASC"]] });
+    res.json(records);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to fetch requested role events" });
+  }
+});
+
+// Get all RoleApproved events
+app.get("/api/role-events/approved", async (req, res) => {
+  try {
+    const records = await RoleApprovedModel.findAll({ order: [["blockNumber", "ASC"]] });
+    res.json(records);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to fetch approved role events" });
+  }
+});
+
+// Get all RoleDenied events
+app.get("/api/role-events/denied", async (req, res) => {
+  try {
+    const records = await RoleDeniedModel.findAll({ order: [["blockNumber", "ASC"]] });
+    res.json(records);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to fetch denied role events" });
   }
 });
 
